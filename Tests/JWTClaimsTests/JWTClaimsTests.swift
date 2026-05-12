@@ -231,3 +231,90 @@ struct JWTClaimsValidatorClockTests {
         try validator.validate(claims)
     }
 }
+
+@Suite("JWTClaimsValidator identity")
+struct JWTClaimsValidatorIdentityTests {
+    static let clock: @Sendable () -> Time.Instant = {
+        Time.Instant(nanosecondsSinceEpoch: 1_500_000_000 * 1_000_000_000)
+    }
+
+    @Test("no audience configured: aud claim ignored")
+    func audienceUnchecked() throws {
+        let claims = JWTClaims(aud: .single("anyone"))
+        let validator = JWTClaimsValidator(now: Self.clock)
+        try validator.validate(claims)
+    }
+
+    @Test("audience single match")
+    func audienceSingleMatch() throws {
+        let claims = JWTClaims(aud: .single("api.example.com"))
+        let validator = JWTClaimsValidator(audience: "api.example.com", now: Self.clock)
+        try validator.validate(claims)
+    }
+
+    @Test("audience single mismatch")
+    func audienceSingleMismatch() {
+        let claims = JWTClaims(aud: .single("other.example.com"))
+        let validator = JWTClaimsValidator(audience: "api.example.com", now: Self.clock)
+        #expect(throws: JWTClaimsError.audienceMismatch) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("audience array contains expected")
+    func audienceArrayMatch() throws {
+        let claims = JWTClaims(aud: .multiple(["other.example.com", "api.example.com"]))
+        let validator = JWTClaimsValidator(audience: "api.example.com", now: Self.clock)
+        try validator.validate(claims)
+    }
+
+    @Test("audience array does not contain expected")
+    func audienceArrayMismatch() {
+        let claims = JWTClaims(aud: .multiple(["a", "b"]))
+        let validator = JWTClaimsValidator(audience: "api.example.com", now: Self.clock)
+        #expect(throws: JWTClaimsError.audienceMismatch) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("audience expected but claim missing")
+    func audienceMissing() {
+        let claims = JWTClaims()
+        let validator = JWTClaimsValidator(audience: "api.example.com", now: Self.clock)
+        #expect(throws: JWTClaimsError.audienceMismatch) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("no issuer configured: iss claim ignored")
+    func issuerUnchecked() throws {
+        let claims = JWTClaims(iss: "anyone")
+        let validator = JWTClaimsValidator(now: Self.clock)
+        try validator.validate(claims)
+    }
+
+    @Test("issuer match")
+    func issuerMatch() throws {
+        let claims = JWTClaims(iss: "https://issuer.example.com")
+        let validator = JWTClaimsValidator(issuer: "https://issuer.example.com", now: Self.clock)
+        try validator.validate(claims)
+    }
+
+    @Test("issuer mismatch")
+    func issuerMismatch() {
+        let claims = JWTClaims(iss: "https://other.example.com")
+        let validator = JWTClaimsValidator(issuer: "https://issuer.example.com", now: Self.clock)
+        #expect(throws: JWTClaimsError.issuerMismatch) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("issuer expected but claim missing")
+    func issuerMissing() {
+        let claims = JWTClaims()
+        let validator = JWTClaimsValidator(issuer: "https://issuer.example.com", now: Self.clock)
+        #expect(throws: JWTClaimsError.issuerMismatch) {
+            try validator.validate(claims)
+        }
+    }
+}
