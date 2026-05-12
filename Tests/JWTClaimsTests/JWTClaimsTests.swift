@@ -3,11 +3,26 @@
 import Testing
 @testable import JWTClaims
 
-@Suite("JWTClaims")
-struct JWTClaimsTests {
-    @Test("replace me with the first real test")
-    func placeholder() {
-        // Initial scaffold test. Replace with real coverage as you implement.
-        #expect(true)
+@Suite("JWTClaimsError")
+struct JWTClaimsErrorTests {
+    @Test("exhaustiveness compile-check")
+    func errorCases() {
+        let e: JWTClaimsError = .invalidJSON
+        switch e {
+        case .invalidJSON, .notAnObject, .invalidClaimType,
+             .expired, .notYetValid, .issuedInFuture,
+             .issuerMismatch, .audienceMismatch:
+            #expect(true)
+        }
+    }
+
+    @Test("invalidClaimType carries the claim name")
+    func invalidClaimTypePayload() {
+        let e: JWTClaimsError = .invalidClaimType(name: "exp")
+        if case .invalidClaimType(let n) = e {
+            #expect(n == "exp")
+        } else {
+            Issue.record("expected invalidClaimType")
+        }
     }
 }
