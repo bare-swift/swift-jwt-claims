@@ -318,3 +318,49 @@ struct JWTClaimsValidatorIdentityTests {
         }
     }
 }
+
+@Suite("JWTClaimsValidator API")
+struct JWTClaimsValidatorAPITests {
+    static let clock: @Sendable () -> Time.Instant = {
+        Time.Instant(nanosecondsSinceEpoch: 1_300_819_000 * 1_000_000_000)
+    }
+
+    /// RFC 7515 § A.1's actual payload — exercised end-to-end as bytes.
+    static let rfcPayload = Array(#"""
+    {"iss":"joe","exp":1300819380,"http://example.com/is_root":true}
+    """#.utf8)
+
+    @Test("validate(payloadBytes) round-trip on RFC 7515 § A.1 payload")
+    func roundTrip() throws {
+        let validator = JWTClaimsValidator(issuer: "joe", now: Self.clock)
+        let claims = try validator.validate(Self.rfcPayload)
+        #expect(claims.iss == "joe")
+        #expect(claims.exp == 1_300_819_380)
+    }
+
+    @Test("parse once, validate against two validators")
+    func reuseParsed() throws {
+        let claims = try JWTClaims.parse(Self.rfcPayload)
+        let v1 = JWTClaimsValidator(issuer: "joe", now: Self.clock)
+        let v2 = JWTClaimsValidator(issuer: "joe", clockSkew: .seconds(120), now: Self.clock)
+        try v1.validate(claims)
+        try v2.validate(claims)
+    }
+
+    @Test("validate(payloadBytes) surfaces parse error")
+    func parseErrorBubbles() {
+        let bad = Array("{not json".utf8)
+        let validator = JWTClaimsValidator(now: Self.clock)
+        #expect(throws: JWTClaimsError.invalidJSON) {
+            _ = try validator.validate(bad)
+        }
+    }
+
+    @Test("validate(payloadBytes) surfaces semantic error")
+    func semanticErrorBubbles() {
+        let validator = JWTClaimsValidator(issuer: "different", now: Self.clock)
+        #expect(throws: JWTClaimsError.issuerMismatch) {
+            _ = try validator.validate(Self.rfcPayload)
+        }
+    }
+}
