@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 import Testing
+import Time
 @testable import JWTClaims
 
 @Suite("JWTClaimsError")
@@ -122,5 +123,111 @@ struct JWTClaimsParseTests {
         #expect(throws: JWTClaimsError.invalidClaimType(name: "aud")) {
             _ = try JWTClaims.parse(Array(json.utf8))
         }
+    }
+}
+
+@Suite("JWTClaimsValidator clock")
+struct JWTClaimsValidatorClockTests {
+    /// Fixed-instant clock for deterministic tests.
+    static func fixedClock(seconds: Int64) -> @Sendable () -> Time.Instant {
+        let nanos = seconds &* 1_000_000_000
+        return { Time.Instant(nanosecondsSinceEpoch: nanos) }
+    }
+
+    @Test("exp in future: passes")
+    func expFuturePasses() throws {
+        let claims = JWTClaims(exp: 2_000_000_000)
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        try validator.validate(claims)
+    }
+
+    @Test("exp at exactly now: passes (not yet expired)")
+    func expAtNow() throws {
+        let claims = JWTClaims(exp: 1_500_000_000)
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        try validator.validate(claims)
+    }
+
+    @Test("exp one second in the past with zero skew: expired")
+    func expPastNoSkew() {
+        let claims = JWTClaims(exp: 1_499_999_999)
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        #expect(throws: JWTClaimsError.expired) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("exp 30s in past with 60s skew: still valid")
+    func expPastWithinSkew() throws {
+        let claims = JWTClaims(exp: 1_500_000_000 - 30)
+        let validator = JWTClaimsValidator(
+            clockSkew: .seconds(60),
+            now: Self.fixedClock(seconds: 1_500_000_000)
+        )
+        try validator.validate(claims)
+    }
+
+    @Test("exp 61s in past with 60s skew: expired")
+    func expPastOutsideSkew() {
+        let claims = JWTClaims(exp: 1_500_000_000 - 61)
+        let validator = JWTClaimsValidator(
+            clockSkew: .seconds(60),
+            now: Self.fixedClock(seconds: 1_500_000_000)
+        )
+        #expect(throws: JWTClaimsError.expired) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("nbf in future with zero skew: not yet valid")
+    func nbfFutureNoSkew() {
+        let claims = JWTClaims(nbf: 1_500_000_001)
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        #expect(throws: JWTClaimsError.notYetValid) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("nbf 30s in future with 60s skew: valid")
+    func nbfFutureWithinSkew() throws {
+        let claims = JWTClaims(nbf: 1_500_000_000 + 30)
+        let validator = JWTClaimsValidator(
+            clockSkew: .seconds(60),
+            now: Self.fixedClock(seconds: 1_500_000_000)
+        )
+        try validator.validate(claims)
+    }
+
+    @Test("iat in past: always valid (no past-direction check)")
+    func iatPast() throws {
+        let claims = JWTClaims(iat: 1_000_000_000)  // way in the past
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        try validator.validate(claims)
+    }
+
+    @Test("iat in future with zero skew: issued in future")
+    func iatFutureNoSkew() {
+        let claims = JWTClaims(iat: 1_500_000_001)
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        #expect(throws: JWTClaimsError.issuedInFuture) {
+            try validator.validate(claims)
+        }
+    }
+
+    @Test("iat 30s in future with 60s skew: valid")
+    func iatFutureWithinSkew() throws {
+        let claims = JWTClaims(iat: 1_500_000_000 + 30)
+        let validator = JWTClaimsValidator(
+            clockSkew: .seconds(60),
+            now: Self.fixedClock(seconds: 1_500_000_000)
+        )
+        try validator.validate(claims)
+    }
+
+    @Test("no clock claims: valid (nothing to check)")
+    func noClockClaims() throws {
+        let claims = JWTClaims()
+        let validator = JWTClaimsValidator(now: Self.fixedClock(seconds: 1_500_000_000))
+        try validator.validate(claims)
     }
 }
