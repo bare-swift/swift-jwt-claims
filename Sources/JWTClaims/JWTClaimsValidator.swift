@@ -7,7 +7,7 @@ import Time
 /// a caller-supplied clock source.
 ///
 /// Construct once with the application's expected `audience` / `issuer` /
-/// clock-skew tolerance, then call ``validate(_:)-9rxiu`` (or the bytes
+/// clock-skew tolerance, then call ``validate(_:)->_`` (or the bytes
 /// overload) per request. The validator is `Sendable` and value-type;
 /// the `now` closure is invoked once per `validate` call so a long-lived
 /// validator reflects the current wall clock on each request.

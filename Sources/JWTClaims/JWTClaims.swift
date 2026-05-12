@@ -59,7 +59,7 @@ public struct JWTClaims: Sendable, Equatable {
     }
 
     /// Parse a JWT payload's raw bytes (the `[UInt8]` returned by
-    /// ``JWTVerifier/verify(_:)`` from swift-jwt-verify) into structured
+    /// `JWTVerifier.verify(_:)` from swift-jwt-verify) into structured
     /// registered claims.
     ///
     /// Unknown / custom claims are silently dropped — v0.1 surfaces only

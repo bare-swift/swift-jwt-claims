@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 // Copyright (c) 2026 The bare-swift Project Authors.
 
-/// Errors thrown by ``JWTClaims/parse(_:)`` and ``JWTClaimsValidator/validate(_:)-9rxiu``.
+/// Errors thrown by ``JWTClaims/parse(_:)`` and ``JWTClaimsValidator/validate(_:)->_``.
 public enum JWTClaimsError: Error, Equatable, Sendable {
     /// Payload bytes did not parse as JSON.
     case invalidJSON
